@@ -64,6 +64,14 @@ jobs:
   # job above, skips generating them entirely — not just uploading them).
   # This is electron-builder's own documented GitHub Actions release
   # pattern; the contents: write permission is scoped to this tag-only job.
+  # macOS is deliberately not in this matrix -- GitHub's macOS arm64 runner
+  # pool is capacity-constrained enough that this job would otherwise
+  # routinely get cancelled with "not acquired by Runner" (not a build
+  # failure, just never starting), which doesn't block this job's ubuntu/
+  # windows entries but does leave the whole tag run looking failed and
+  # needs a manual rerun every time. release-macos.yml (workflow_dispatch)
+  # publishes the macOS installer to the same release independently,
+  # whenever a runner's actually available, off this job's critical path.
   release:
     name: Publish release (${{ matrix.os }})
     needs: build
@@ -72,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     permissions:
       contents: write
 

@@ -1,0 +1,48 @@
+name: Release macOS
+
+# Publishes the macOS installer for an already-tagged release, decoupled from
+# ci.yml's release job -- GitHub's macOS arm64 runner pool is capacity-
+# constrained enough that a tag-blocking macOS job routinely gets cancelled
+# with "not acquired by Runner" before it even starts. Dispatch this by hand
+# (Actions -> Release macOS -> Run workflow) for the tag whenever a runner's
+# available; electron-builder adds the mac assets to the release ci.yml's
+# ubuntu/windows jobs already published, it doesn't need to recreate it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and publish the macOS installer for (e.g. v0.4.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install
+
+      # Mirrors ci.yml's release job -- see its comment for why this is needed.
+      - name: Sync package.json version with the tag
+        env:
+          TAG_NAME: ${{ inputs.tag }}
+        shell: bash
+        run: npm version "${TAG_NAME#v}" --no-git-tag-version --allow-same-version
+
+      - name: Build and publish macOS installer
+        run: npx electron-builder --mac --publish always
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ${{ github.token }}
