@@ -532,12 +532,14 @@
   /**
    * Combined milling/turning/drilling speed, feed, MRR and machining-time calculator for one unit system,
    * with an Operation select toggling fields the same way setupFeedAndChipThinning toggles its
-   * chip-thinning mode. Milling uses flutes + radial width of cut; turning uses Depth of Cut alone for
-   * MRR -- a single-point tool removes material around the full diameter at that depth, so there is no
-   * separate radial-width parameter the way there is for a partial-width milling pass. Drilling shows only
-   * speed, drill diameter, feed and Hole Depth; Hole Depth sets machining time, not MRR. The Chip Load /
-   * Feed field is shared: calc.feedRate's flutes argument is the on-screen flute count for milling or 1
-   * for turning/drilling, so the same raw value serves as chip-load-per-tooth or feed-per-rev depending on which it's multiplied by, matching the existing axial-chip-thinning hint
+   * chip-thinning mode. Milling and drilling both use flutes (a drill's flutes are its lips, almost always
+   * 2 but editable for 3+-flute drills); turning uses Depth of Cut alone for MRR -- a single-point tool
+   * removes material around the full diameter at that depth, so there is no separate radial-width
+   * parameter the way there is for a partial-width milling pass, and no flutes multiplier either. Drilling
+   * shows speed, drill diameter, flutes, feed and Hole Depth; Hole Depth sets machining time, not MRR. The
+   * Chip Load / Feed field is shared: calc.feedRate's flutes argument is the on-screen flute count for
+   * milling and drilling, or a hardcoded 1 for turning, so the same raw value serves as chip-load-per-tooth
+   * or feed-per-rev depending on which it's multiplied by, matching the existing axial-chip-thinning hint
    * ("for turning set flutes to 1"). Drilling's MRR uses calc.mrrDrilling (hole cross-section * feed) --
    * not mrrTurningFn, which assumes a radial depth-of-cut geometry a drill doesn't have.
    * `speedId` differs from `prefix + '-dia'` etc. because the surface-speed field is named for its unit
@@ -546,13 +548,16 @@
    * minute) into the displayed unit: 1 for imperial (already in^3/min), 1/1000 for metric (mm^3/min ->
    * cm^3/min); area mode needs no such scaling since its displayed unit (in^2 / mm^2) already matches the
    * raw rate. `mrrTurningFn` is the unit-matched calc.mrrTurningImperial/Metric, used for turning only.
-   * `chipDefaults` is `{ milling, turning, drilling }` starting values for the shared Chip Load / Feed
-   * field -- a light milling finishing chip load (e.g. 0.002 in/tooth) is far too conservative as a
-   * turning or drilling feed-per-rev, so the field re-fills with the operation-appropriate default on
-   * every Operation switch, the same refill-on-selection-change behavior setupRecommendedSfm already uses
-   * for Surface Speed (a starting point, not a lock -- still a plain input the user can type over).
+   * `chipDefaults` and `flutesDefaults` are each `{ milling, turning, drilling }` starting values for the
+   * shared Chip Load / Feed field and the Flutes field -- a light milling finishing chip load (e.g. 0.002
+   * in/tooth) is far too conservative as a turning feed-per-rev, so the field re-fills with the
+   * operation-appropriate default on every Operation switch, the same refill-on-selection-change behavior
+   * setupRecommendedSfm already uses for Surface Speed (a starting point, not a lock -- still a plain
+   * input the user can type over). Drilling's chip-load default is deliberately omitted from
+   * `chipDefaults`, falling back to milling's -- paired with a 2-flute `flutesDefaults.drilling`, that
+   * reproduces the same net feed-per-rev a flute-less drilling mode used before flutes existed on screen.
    */
-  function setupSpeedsFeeds(prefix, speedId, rpmFn, mrrScale, mrrTurningFn, chipDefaults) {
+  function setupSpeedsFeeds(prefix, speedId, rpmFn, mrrScale, mrrTurningFn, chipDefaults, flutesDefaults) {
     var op = $(prefix + '-op'), speed = $(speedId), dia = $(prefix + '-dia'),
       flutesLabel = $(prefix + '-flutes-label'), flutes = $(prefix + '-flutes'), chip = $(prefix + '-chipload'),
       aeLabel = $(prefix + '-ae-label'), ae = $(prefix + '-ae'),
@@ -587,18 +592,16 @@
     function recalc() {
       var milling = op.value === 'milling';
       var turning = op.value === 'turning';
-      flutesLabel.hidden = !milling;
+      var drilling = !milling && !turning;
+      flutesLabel.hidden = !(milling || drilling);
       aeLabel.hidden = !milling;
       docMeasLabel.hidden = !turning;
-      var drilling = !milling && !turning;
       docLabel.hidden = drilling;
       qtyModeLabel.hidden = drilling;
       holeDepthLabel.hidden = !drilling;
-      // Shared fields and the hint carry a second, drilling-only wording.
-      ['-dia', '-chipload'].forEach(function (id) {
-        $(prefix + id + '-text').hidden = drilling;
-        $(prefix + id + '-drill-text').hidden = !drilling;
-      });
+      // The diameter field's label carries a second, drilling-only wording.
+      $(prefix + '-dia-text').hidden = drilling;
+      $(prefix + '-dia-drill-text').hidden = !drilling;
       $(prefix + '-hint').hidden = drilling;
       $(prefix + '-hint-drill').hidden = !drilling;
 
@@ -610,8 +613,8 @@
 
       var s = parseFloat(speed.value), d = parseFloat(dia.value), rawDepth = parseFloat(doc.value);
       var f = parseFloat(flutes.value), c = parseFloat(chip.value);
-      var core = milling ? [s, d, f, c] : [s, d, c];
-      if (core.some(isNaN) || d <= 0 || (milling && (!Number.isInteger(f) || f <= 0))) {
+      var core = (milling || drilling) ? [s, d, f, c] : [s, d, c];
+      if (core.some(isNaN) || d <= 0 || ((milling || drilling) && (!Number.isInteger(f) || f <= 0))) {
         blank();
         return;
       }
@@ -633,7 +636,7 @@
         feed = calc.feedRate(rpm, c, 1);
         mrr = depth === null ? null : orNull(function () { return mrrTurningFn(s, c, depth); });
       } else {
-        feed = calc.feedRate(rpm, c, 1);
+        feed = calc.feedRate(rpm, c, f);
         mrr = orNull(function () { return calc.round(calc.mrrDrilling(feed, d) * mrrScale, 4); });
       }
       feedOut.textContent = feed;
@@ -665,6 +668,7 @@
 
     op.addEventListener('input', function () {
       chip.value = chipDefaults[op.value] != null ? chipDefaults[op.value] : chipDefaults.milling;
+      flutes.value = flutesDefaults[op.value] != null ? flutesDefaults[op.value] : flutesDefaults.milling;
       populateQtyMode();
       recalc();
     });
@@ -1255,9 +1259,9 @@
     setupThreadAcme();
     setupRecommendedSfm();
     setupSpeedsFeeds('sf-imp', 'sf-imp-sfm', calc.rpmFromSfm, 1, calc.mrrTurningImperial,
-      { milling: 0.002, turning: 0.007, drilling: 0.004 });
+      { milling: 0.002, turning: 0.007 }, { milling: 4, drilling: 2 });
     setupSpeedsFeeds('sf-met', 'sf-met-smm', calc.rpmFromSmm, 1 / 1000, calc.mrrTurningMetric,
-      { milling: 0.05, turning: 0.18, drilling: 0.1 });
+      { milling: 0.05, turning: 0.18 }, { milling: 4, drilling: 2 });
     setupFeedAndChipThinning('sf-imp-ct');
     setupFeedAndChipThinning('sf-met-ct');
     setupBoltCircle();
