@@ -289,12 +289,13 @@
             <select id="sf-imp-op">
               <option value="milling">Milling</option>
               <option value="turning">Turning</option>
+              <option value="drilling">Drilling</option>
             </select>
           </label>
           <label>Surface Speed (SFM)
             <input type="number" id="sf-imp-sfm" step="any" value="100" />
           </label>
-          <label>Tool / Stock Diameter (in)
+          <label><span id="sf-imp-dia-text">Tool / Stock Diameter (in)</span><span id="sf-imp-dia-drill-text" hidden>Drill Diameter (in)</span>
             <input type="number" id="sf-imp-dia" step="any" value="0.5" />
           </label>
         </div>
@@ -302,15 +303,18 @@
           <label id="sf-imp-flutes-label">Number of Flutes
             <input type="number" id="sf-imp-flutes" step="1" value="4" />
           </label>
-          <label>Chip Load (in/tooth) / Feed (in/rev)
+          <label><span id="sf-imp-chipload-text">Chip Load (in/tooth) / Feed (in/rev)</span><span id="sf-imp-chipload-drill-text" hidden>Feed (in/rev)</span>
             <input type="number" id="sf-imp-chipload" step="any" value="0.002" />
+          </label>
+          <label id="sf-imp-hole-depth-label" hidden>Hole Depth (in)
+            <input type="number" id="sf-imp-hole-depth" step="any" value="1" />
           </label>
           <label id="sf-imp-ae-label">Radial Width of Cut (in)
             <input type="number" id="sf-imp-ae" step="any" value="0.5" />
           </label>
         </div>
         <div class="grid grid-3">
-          <label>Depth of Cut (in)
+          <label id="sf-imp-doc-label">Depth of Cut (in)
             <input type="number" id="sf-imp-doc" step="any" value="0.25" />
           </label>
           <label id="sf-imp-doc-meas-label" hidden>Depth Measured As
@@ -319,7 +323,7 @@
               <option value="diametric">Diametric</option>
             </select>
           </label>
-          <label>Estimate Material to Remove
+          <label id="sf-imp-qty-mode-label">Estimate Material to Remove
             <select id="sf-imp-qty-mode"></select>
           </label>
         </div>
@@ -343,7 +347,7 @@
           <div class="result-line">Material Removal Rate: <span id="sf-imp-mrr">—</span> in³/min</div>
           <div class="result-line">Machining Time: <span id="sf-imp-time">—</span></div>
         </div>
-        <p class="hint">Turning's Depth of Cut can be read as radial (stock removed per side) or diametric (total diameter reduction); Radial Width of Cut doesn't apply to turning. Length of Cut is split into the Z-axis (axial, OD/ID turning) and X-axis (facing) travel for the pass — leave either at 0 if the job doesn't use it; both feed at the same rate, so their times add. Machining time is cutting time only and doesn't include rapid traverse, tool changes, or approach/retract clearance.</p>
+        <p class="hint"><span id="sf-imp-hint">Turning's Depth of Cut can be read as radial (stock removed per side) or diametric (total diameter reduction); Radial Width of Cut doesn't apply to turning. Length of Cut is split into the Z-axis (axial, OD/ID turning) and X-axis (facing) travel for the pass — leave either at 0 if the job doesn't use it; both feed at the same rate, so their times add.</span><span id="sf-imp-hint-drill" hidden>Material removal rate is the hole's cross-sectional area times the feed rate, since a drill always cuts the full diameter. Machining time is hole depth divided by feed rate; add the drill point length to Hole Depth if it isn't already included.</span> Machining time is cutting time only and doesn't include rapid traverse, tool changes, or approach/retract clearance.</p>
 
         <h2>Feed Per Tooth &amp; Chip Thinning</h2>
         <p class="hint">Standalone feed calculator: enter a known spindle RPM (no surface speed/diameter needed) and the chip thickness you want. Chip thinning raises the programmed feed so the actual chip thickness matches it. The two corrections are separate and not combined.</p>
@@ -399,12 +403,13 @@
             <select id="sf-met-op">
               <option value="milling">Milling</option>
               <option value="turning">Turning</option>
+              <option value="drilling">Drilling</option>
             </select>
           </label>
           <label>Surface Speed (m/min)
             <input type="number" id="sf-met-smm" step="any" value="30" />
           </label>
-          <label>Tool / Stock Diameter (mm)
+          <label><span id="sf-met-dia-text">Tool / Stock Diameter (mm)</span><span id="sf-met-dia-drill-text" hidden>Drill Diameter (mm)</span>
             <input type="number" id="sf-met-dia" step="any" value="10" />
           </label>
         </div>
@@ -412,15 +417,18 @@
           <label id="sf-met-flutes-label">Number of Flutes
             <input type="number" id="sf-met-flutes" step="1" value="4" />
           </label>
-          <label>Chip Load (mm/tooth) / Feed (mm/rev)
+          <label><span id="sf-met-chipload-text">Chip Load (mm/tooth) / Feed (mm/rev)</span><span id="sf-met-chipload-drill-text" hidden>Feed (mm/rev)</span>
             <input type="number" id="sf-met-chipload" step="any" value="0.05" />
+          </label>
+          <label id="sf-met-hole-depth-label" hidden>Hole Depth (mm)
+            <input type="number" id="sf-met-hole-depth" step="any" value="25" />
           </label>
           <label id="sf-met-ae-label">Radial Width of Cut (mm)
             <input type="number" id="sf-met-ae" step="any" value="10" />
           </label>
         </div>
         <div class="grid grid-3">
-          <label>Depth of Cut (mm)
+          <label id="sf-met-doc-label">Depth of Cut (mm)
             <input type="number" id="sf-met-doc" step="any" value="6" />
           </label>
           <label id="sf-met-doc-meas-label" hidden>Depth Measured As
@@ -429,7 +437,7 @@
               <option value="diametric">Diametric</option>
             </select>
           </label>
-          <label>Estimate Material to Remove
+          <label id="sf-met-qty-mode-label">Estimate Material to Remove
             <select id="sf-met-qty-mode"></select>
           </label>
         </div>
@@ -453,7 +461,7 @@
           <div class="result-line">Material Removal Rate: <span id="sf-met-mrr">—</span> cm³/min</div>
           <div class="result-line">Machining Time: <span id="sf-met-time">—</span></div>
         </div>
-        <p class="hint">Turning's Depth of Cut can be read as radial (stock removed per side) or diametric (total diameter reduction); Radial Width of Cut doesn't apply to turning. Length of Cut is split into the Z-axis (axial, OD/ID turning) and X-axis (facing) travel for the pass — leave either at 0 if the job doesn't use it; both feed at the same rate, so their times add. Machining time is cutting time only and doesn't include rapid traverse, tool changes, or approach/retract clearance.</p>
+        <p class="hint"><span id="sf-met-hint">Turning's Depth of Cut can be read as radial (stock removed per side) or diametric (total diameter reduction); Radial Width of Cut doesn't apply to turning. Length of Cut is split into the Z-axis (axial, OD/ID turning) and X-axis (facing) travel for the pass — leave either at 0 if the job doesn't use it; both feed at the same rate, so their times add.</span><span id="sf-met-hint-drill" hidden>Material removal rate is the hole's cross-sectional area times the feed rate, since a drill always cuts the full diameter. Machining time is hole depth divided by feed rate; add the drill point length to Hole Depth if it isn't already included.</span> Machining time is cutting time only and doesn't include rapid traverse, tool changes, or approach/retract clearance.</p>
 
         <h2>Feed Per Tooth &amp; Chip Thinning</h2>
         <p class="hint">Standalone feed calculator: enter a known spindle RPM (no surface speed/diameter needed) and the chip thickness you want. Chip thinning raises the programmed feed so the actual chip thickness matches it. The two corrections are separate and not combined.</p>

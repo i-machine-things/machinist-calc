@@ -188,6 +188,8 @@ label {
 
 /* label sets display:flex above, which would otherwise override the hidden attribute */
 label[hidden] { display: none; }
+/* a row whose fields are all hidden would still take up its bottom margin */
+.grid:not(:has(> :not([hidden]))) { display: none; }
 
 .slider-label {
   margin-bottom: 16px;

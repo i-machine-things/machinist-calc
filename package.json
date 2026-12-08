@@ -1,7 +1,7 @@
 {
   "name": "machinist-calc",
   "productName": "Machinist Calc",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Offline machinist calculator suite: thread calcs, tap drills, speeds & feeds, surface finish, bolt circle, true position, tolerances, and reference charts.",
   "main": "main.js",
   "author": {
@@ -26,6 +26,9 @@
     "electron": "^43.0.0",
     "electron-builder": "^26.15.3",
     "eslint": "^9.9.0"
+  },
+  "overrides": {
+    "tar": "^8.1.5"
   },
   "build": {
     "appId": "com.allan.machinistcalc",
@@ -68,3 +71,4 @@
     }
   }
 }
+
