@@ -519,27 +519,25 @@
     return minutes + ' min (' + clock + ')';
   }
 
-  /** "Estimate Material to Remove" options per operation -- all three offer volume; only milling offers
-   * area (a pocket's plan-view footprint, paired with Radial Width of Cut); only turning offers length
-   * (a single straight pass has no separate footprint concept the way a milling toolpath does). Drilling
-   * gets volume only -- a hole has no plan-view footprint distinct from its diameter, and (unlike turning's
-   * independent Z/X passes) there's only the one axial feed, so a separate length mode adds nothing volume
-   * doesn't already cover via Hole Depth. */
+  /** "Estimate Material to Remove" options per operation -- milling and turning both offer volume; only
+   * milling offers area (a pocket's plan-view footprint, paired with Radial Width of Cut); only turning
+   * offers length (a single straight pass has no separate footprint concept the way a milling toolpath
+   * does). Drilling has the single "depth" mode, so its select is hidden and Hole Depth shown instead. */
   var QTY_MODE_OPTIONS = {
     milling: [['area', 'Area to Cut'], ['volume', 'Volume to Cut']],
     turning: [['length', 'Length of Cut'], ['volume', 'Volume to Remove']],
-    drilling: [['volume', 'Volume to Remove']]
+    drilling: [['depth', 'Hole Depth']]
   };
 
   /**
    * Combined milling/turning/drilling speed, feed, MRR and machining-time calculator for one unit system,
    * with an Operation select toggling fields the same way setupFeedAndChipThinning toggles its
-   * chip-thinning mode. Milling uses flutes + radial width of cut; turning and drilling use Depth of Cut
-   * (turning) / Hole Depth (drilling) alone for MRR -- both remove material around the full diameter at
-   * that depth/feed, so neither needs the separate radial-width parameter a partial-width milling pass
-   * does. The Chip Load / Feed field is shared: calc.feedRate's flutes argument is the on-screen flute
-   * count for milling or 1 for turning/drilling, so the same raw value serves as chip-load-per-tooth or
-   * feed-per-rev depending on which it's multiplied by, matching the existing axial-chip-thinning hint
+   * chip-thinning mode. Milling uses flutes + radial width of cut; turning uses Depth of Cut alone for
+   * MRR -- a single-point tool removes material around the full diameter at that depth, so there is no
+   * separate radial-width parameter the way there is for a partial-width milling pass. Drilling shows only
+   * speed, drill diameter, feed and Hole Depth; Hole Depth sets machining time, not MRR. The Chip Load /
+   * Feed field is shared: calc.feedRate's flutes argument is the on-screen flute count for milling or 1
+   * for turning/drilling, so the same raw value serves as chip-load-per-tooth or feed-per-rev depending on which it's multiplied by, matching the existing axial-chip-thinning hint
    * ("for turning set flutes to 1"). Drilling's MRR uses calc.mrrDrilling (hole cross-section * feed) --
    * not mrrTurningFn, which assumes a radial depth-of-cut geometry a drill doesn't have.
    * `speedId` differs from `prefix + '-dia'` etc. because the surface-speed field is named for its unit
@@ -558,8 +556,10 @@
     var op = $(prefix + '-op'), speed = $(speedId), dia = $(prefix + '-dia'),
       flutesLabel = $(prefix + '-flutes-label'), flutes = $(prefix + '-flutes'), chip = $(prefix + '-chipload'),
       aeLabel = $(prefix + '-ae-label'), ae = $(prefix + '-ae'),
-      doc = $(prefix + '-doc'), docMeasLabel = $(prefix + '-doc-meas-label'), docMeas = $(prefix + '-doc-meas'),
-      qtyMode = $(prefix + '-qty-mode'),
+      holeDepthLabel = $(prefix + '-hole-depth-label'), holeDepth = $(prefix + '-hole-depth'),
+      docLabel = $(prefix + '-doc-label'), doc = $(prefix + '-doc'),
+      docMeasLabel = $(prefix + '-doc-meas-label'), docMeas = $(prefix + '-doc-meas'),
+      qtyModeLabel = $(prefix + '-qty-mode-label'), qtyMode = $(prefix + '-qty-mode'),
       cutlenZLabel = $(prefix + '-cutlen-z-label'), cutlenZ = $(prefix + '-cutlen-z'),
       cutlenXLabel = $(prefix + '-cutlen-x-label'), cutlenX = $(prefix + '-cutlen-x'),
       areaLabel = $(prefix + '-area-label'), area = $(prefix + '-area'),
@@ -572,7 +572,7 @@
     }
 
     // Rebuilds the Estimate Material to Remove <option>s for the current operation, keeping the current
-    // selection if it still applies (both operations offer "volume"), else defaulting to the first
+    // selection if it still applies (milling and turning both offer "volume"), else defaulting to the first
     // option. Only called when Operation changes -- rebuilding on every keystroke would reset the
     // user's chosen quantity mode while they're still typing in an unrelated field.
     function populateQtyMode() {
@@ -590,6 +590,17 @@
       flutesLabel.hidden = !milling;
       aeLabel.hidden = !milling;
       docMeasLabel.hidden = !turning;
+      var drilling = !milling && !turning;
+      docLabel.hidden = drilling;
+      qtyModeLabel.hidden = drilling;
+      holeDepthLabel.hidden = !drilling;
+      // Shared fields and the hint carry a second, drilling-only wording.
+      ['-dia', '-chipload'].forEach(function (id) {
+        $(prefix + id + '-text').hidden = drilling;
+        $(prefix + id + '-drill-text').hidden = !drilling;
+      });
+      $(prefix + '-hint').hidden = drilling;
+      $(prefix + '-hint-drill').hidden = !drilling;
 
       var qty = qtyMode.value;
       cutlenZLabel.hidden = qty !== 'length';
@@ -638,6 +649,9 @@
         rate = feed;
         var lenZ = numberOrZero(cutlenZ.value), lenX = numberOrZero(cutlenX.value);
         amount = lenZ < 0 || lenX < 0 ? NaN : lenZ + lenX;
+      } else if (qty === 'depth') {
+        rate = feed;
+        amount = parseFloat(holeDepth.value);
       } else if (qty === 'area') {
         rate = isNaN(w) || w <= 0 ? null : calc.mrrArea(feed, w);
         amount = parseFloat(area.value);
@@ -654,7 +668,8 @@
       populateQtyMode();
       recalc();
     });
-    [speed, dia, flutes, chip, ae, doc, docMeas, qtyMode, cutlenZ, cutlenX, area, vol].forEach(function (el) {
+    [speed, dia, flutes, chip, ae, holeDepth, doc, docMeas, qtyMode,
+      cutlenZ, cutlenX, area, vol].forEach(function (el) {
       el.addEventListener('input', recalc);
     });
     populateQtyMode();
