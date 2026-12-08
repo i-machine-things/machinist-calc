@@ -1451,6 +1451,25 @@
   };
 
   /**
+   * Material removal rate for drilling: Q = feedRate * (pi/4) * D^2 -- feedRate is the linear feed
+   * (RPM * feed per revolution, already in consistent length/min units), D is drill diameter in the
+   * same length unit. A twist drill removes a full cylinder of that diameter at the programmed axial
+   * feed, so hole cross-sectional area times feed rate gives volume/min directly -- unlike milling,
+   * there is no separate radial-width-of-cut term since a drill always cuts the full diameter.
+   * Conventional shop relation (Machinery's Handbook style); no ISO/ANSI standard governs it. Caller
+   * scales the raw result the same way calc.mrr's milling result is scaled (1 for imperial, already
+   * in^3/min; 1/1000 for metric, mm^3/min -> cm^3/min).
+   */
+  calc.mrrDrilling = function (feedRate, diameter) {
+    if (!Number.isFinite(feedRate) || !Number.isFinite(diameter) || feedRate <= 0 || diameter <= 0) {
+      throw new RangeError('feedRate and diameter must be positive and finite');
+    }
+    var q = round(feedRate * Math.PI / 4 * diameter * diameter, 4);
+    if (!Number.isFinite(q)) throw new RangeError('inputs too large');
+    return q;
+  };
+
+  /**
    * Machining time for a single pass: length of cut divided by feed rate, in whatever time unit the
    * feed rate's denominator uses (minutes, for every feed rate this app computes). Covers only time
    * under active feed -- it does not include rapid traverse, tool changes, dwell, or approach/retract

@@ -519,34 +519,40 @@
     return minutes + ' min (' + clock + ')';
   }
 
-  /** "Estimate Material to Remove" options per operation -- both offer volume; only milling offers
+  /** "Estimate Material to Remove" options per operation -- all three offer volume; only milling offers
    * area (a pocket's plan-view footprint, paired with Radial Width of Cut); only turning offers length
-   * (a single straight pass has no separate footprint concept the way a milling toolpath does). */
+   * (a single straight pass has no separate footprint concept the way a milling toolpath does). Drilling
+   * gets volume only -- a hole has no plan-view footprint distinct from its diameter, and (unlike turning's
+   * independent Z/X passes) there's only the one axial feed, so a separate length mode adds nothing volume
+   * doesn't already cover via Hole Depth. */
   var QTY_MODE_OPTIONS = {
     milling: [['area', 'Area to Cut'], ['volume', 'Volume to Cut']],
-    turning: [['length', 'Length of Cut'], ['volume', 'Volume to Remove']]
+    turning: [['length', 'Length of Cut'], ['volume', 'Volume to Remove']],
+    drilling: [['volume', 'Volume to Remove']]
   };
 
   /**
-   * Combined milling/turning speed, feed, MRR and machining-time calculator for one unit system, with
-   * an Operation select toggling fields the same way setupFeedAndChipThinning toggles its chip-thinning
-   * mode. Milling uses flutes + radial width of cut; turning uses Depth of Cut alone for MRR -- a
-   * single-point tool removes material around the full diameter at that depth, so there is no separate
-   * radial-width parameter the way there is for a partial-width milling pass. The Chip Load / Feed field
-   * is shared: calc.feedRate's flutes argument is the on-screen flute count for milling or 1 for turning,
-   * so the same raw value serves as chip-load-per-tooth or feed-per-rev depending on which it's multiplied
-   * by, matching the existing axial-chip-thinning hint ("for turning set flutes to 1").
+   * Combined milling/turning/drilling speed, feed, MRR and machining-time calculator for one unit system,
+   * with an Operation select toggling fields the same way setupFeedAndChipThinning toggles its
+   * chip-thinning mode. Milling uses flutes + radial width of cut; turning and drilling use Depth of Cut
+   * (turning) / Hole Depth (drilling) alone for MRR -- both remove material around the full diameter at
+   * that depth/feed, so neither needs the separate radial-width parameter a partial-width milling pass
+   * does. The Chip Load / Feed field is shared: calc.feedRate's flutes argument is the on-screen flute
+   * count for milling or 1 for turning/drilling, so the same raw value serves as chip-load-per-tooth or
+   * feed-per-rev depending on which it's multiplied by, matching the existing axial-chip-thinning hint
+   * ("for turning set flutes to 1"). Drilling's MRR uses calc.mrrDrilling (hole cross-section * feed) --
+   * not mrrTurningFn, which assumes a radial depth-of-cut geometry a drill doesn't have.
    * `speedId` differs from `prefix + '-dia'` etc. because the surface-speed field is named for its unit
    * (sfm/smm, not shared); every other field follows the plain `prefix + suffix` pattern used throughout
-   * this file. `mrrScale` converts calc.mrr's result (cut-length units cubed per minute) into the
-   * displayed unit: 1 for imperial (already in^3/min), 1/1000 for metric (mm^3/min -> cm^3/min); area
-   * mode needs no such scaling since its displayed unit (in^2 / mm^2) already matches the raw rate.
-   * `mrrTurningFn` is the unit-matched calc.mrrTurningImperial/Metric. `chipDefaults` is
-   * `{ milling, turning }` starting values for the shared Chip Load / Feed field -- a light milling
-   * finishing chip load (e.g. 0.002 in/tooth) is far too conservative as a turning feed-per-rev, so the
-   * field re-fills with the operation-appropriate default on every Operation switch, the same
-   * refill-on-selection-change behavior setupRecommendedSfm already uses for Surface Speed (a starting
-   * point, not a lock -- still a plain input the user can type over).
+   * this file. `mrrScale` converts calc.mrr's (and calc.mrrDrilling's) result (cut-length units cubed per
+   * minute) into the displayed unit: 1 for imperial (already in^3/min), 1/1000 for metric (mm^3/min ->
+   * cm^3/min); area mode needs no such scaling since its displayed unit (in^2 / mm^2) already matches the
+   * raw rate. `mrrTurningFn` is the unit-matched calc.mrrTurningImperial/Metric, used for turning only.
+   * `chipDefaults` is `{ milling, turning, drilling }` starting values for the shared Chip Load / Feed
+   * field -- a light milling finishing chip load (e.g. 0.002 in/tooth) is far too conservative as a
+   * turning or drilling feed-per-rev, so the field re-fills with the operation-appropriate default on
+   * every Operation switch, the same refill-on-selection-change behavior setupRecommendedSfm already uses
+   * for Surface Speed (a starting point, not a lock -- still a plain input the user can type over).
    */
   function setupSpeedsFeeds(prefix, speedId, rpmFn, mrrScale, mrrTurningFn, chipDefaults) {
     var op = $(prefix + '-op'), speed = $(speedId), dia = $(prefix + '-dia'),
@@ -570,7 +576,7 @@
     // option. Only called when Operation changes -- rebuilding on every keystroke would reset the
     // user's chosen quantity mode while they're still typing in an unrelated field.
     function populateQtyMode() {
-      var opts = QTY_MODE_OPTIONS[op.value !== 'turning' ? 'milling' : 'turning'];
+      var opts = QTY_MODE_OPTIONS[op.value] || QTY_MODE_OPTIONS.milling;
       var prev = qtyMode.value;
       qtyMode.innerHTML = opts.map(function (o) {
         return '<option value="' + o[0] + '">' + o[1] + '</option>';
@@ -579,10 +585,11 @@
     }
 
     function recalc() {
-      var milling = op.value !== 'turning';
+      var milling = op.value === 'milling';
+      var turning = op.value === 'turning';
       flutesLabel.hidden = !milling;
       aeLabel.hidden = !milling;
-      docMeasLabel.hidden = milling;
+      docMeasLabel.hidden = !turning;
 
       var qty = qtyMode.value;
       cutlenZLabel.hidden = qty !== 'length';
@@ -598,7 +605,7 @@
         return;
       }
 
-      var depth = !milling && docMeas.value === 'diametric'
+      var depth = turning && docMeas.value === 'diametric'
         ? orNull(function () { return calc.radialFromDiametric(rawDepth); })
         : rawDepth;
 
@@ -611,9 +618,12 @@
         w = parseFloat(ae.value);
         mrr = [depth, w].some(isNaN) || depth <= 0 || w <= 0
           ? null : calc.round(calc.mrr(feed, depth, w) * mrrScale, 4);
-      } else {
+      } else if (turning) {
         feed = calc.feedRate(rpm, c, 1);
         mrr = depth === null ? null : orNull(function () { return mrrTurningFn(s, c, depth); });
+      } else {
+        feed = calc.feedRate(rpm, c, 1);
+        mrr = orNull(function () { return calc.round(calc.mrrDrilling(feed, d) * mrrScale, 4); });
       }
       feedOut.textContent = feed;
       mrrOut.textContent = mrr === null ? '—' : mrr;
@@ -640,7 +650,7 @@
     }
 
     op.addEventListener('input', function () {
-      chip.value = op.value === 'turning' ? chipDefaults.turning : chipDefaults.milling;
+      chip.value = chipDefaults[op.value] != null ? chipDefaults[op.value] : chipDefaults.milling;
       populateQtyMode();
       recalc();
     });
@@ -1230,9 +1240,9 @@
     setupThreadAcme();
     setupRecommendedSfm();
     setupSpeedsFeeds('sf-imp', 'sf-imp-sfm', calc.rpmFromSfm, 1, calc.mrrTurningImperial,
-      { milling: 0.002, turning: 0.007 });
+      { milling: 0.002, turning: 0.007, drilling: 0.004 });
     setupSpeedsFeeds('sf-met', 'sf-met-smm', calc.rpmFromSmm, 1 / 1000, calc.mrrTurningMetric,
-      { milling: 0.05, turning: 0.18 });
+      { milling: 0.05, turning: 0.18, drilling: 0.1 });
     setupFeedAndChipThinning('sf-imp-ct');
     setupFeedAndChipThinning('sf-met-ct');
     setupBoltCircle();

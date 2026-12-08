@@ -412,6 +412,24 @@ test('mrrTurningImperial / mrrTurningMetric reject non-positive or non-finite in
   assert.throws(() => calc.mrrTurningMetric(Infinity, 0.2, 1.5), RangeError);
 });
 
+// Drilling MRR: Q = feedRate * (pi/4) * D^2 -- hole cross-sectional area times linear feed rate, since
+// a twist drill always cuts the full diameter. Values hand-computed, not copied from the code.
+test('mrrDrilling: 4 in/min feed, 1 in diameter -> 3.1416 in^3/min', () => {
+  approx(calc.mrrDrilling(4, 1), 3.1416, 0.0001);
+});
+
+test('mrrDrilling: 50 mm/min feed, 10 mm diameter -> 3926.9908 mm^3/min', () => {
+  approx(calc.mrrDrilling(50, 10), 3926.9908, 0.001);
+});
+
+test('mrrDrilling rejects non-positive or non-finite inputs', () => {
+  assert.throws(() => calc.mrrDrilling(0, 1), RangeError);
+  assert.throws(() => calc.mrrDrilling(4, 0), RangeError);
+  assert.throws(() => calc.mrrDrilling(4, -1), RangeError);
+  assert.throws(() => calc.mrrDrilling(NaN, 1), RangeError);
+  assert.throws(() => calc.mrrDrilling(4, Infinity), RangeError);
+});
+
 test('machiningTime: 6 in at 8 in/min -> 0.75 min', () => {
   approx(calc.machiningTime(6, 8), 0.75, 0.0001);
 });
