@@ -28,7 +28,7 @@
     "eslint": "^9.9.0"
   },
   "overrides": {
-    "tar": "7.5.21"
+    "tar": "^8.1.5"
   },
   "build": {
     "appId": "com.allan.machinistcalc",
